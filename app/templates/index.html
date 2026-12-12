@@ -1,0 +1,548 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Delivery Monitor</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+<header class="header">
+    <div class="container">
+        <span class="brand">DELIVERY MONITOR</span>
+
+        <h1>해외 배송 이상 탐지 시스템</h1>
+
+        <p>
+            International Delivery Anomaly Detection
+            & Monitoring System
+        </p>
+    </div>
+</header>
+
+<main class="container">
+
+    <section class="section-heading">
+        <h2>배송 현황 대시보드</h2>
+        <p>배송 상태 및 이상 탐지 결과를 확인합니다.</p>
+    </section>
+
+    <section class="summary-grid">
+
+        <div class="summary-card total">
+            <span>전체 배송</span>
+            <strong>{{ summary.total }}</strong>
+            <small>Total Shipments</small>
+        </div>
+
+        <div class="summary-card normal">
+            <span>정상 배송</span>
+            <strong>{{ summary.NORMAL }}</strong>
+            <small>Normal</small>
+        </div>
+
+        <div class="summary-card warning">
+            <span>주의 배송</span>
+            <strong>{{ summary.WARNING }}</strong>
+            <small>Warning</small>
+        </div>
+
+        <div class="summary-card critical">
+            <span>위험 배송</span>
+            <strong>{{ summary.CRITICAL }}</strong>
+            <small>Critical</small>
+        </div>
+
+    </section>
+
+    <section class="system-info">
+
+        <div>
+            <span>Backend Server</span>
+            <strong>{{ server_name }}</strong>
+        </div>
+
+        <div>
+            <span>Redis Cache</span>
+            <strong class="cache-{{ cache_status|lower }}">
+                {{ cache_status }}
+            </strong>
+        </div>
+
+        <div>
+            <span>Response Generated At (UTC)</span>
+            <strong>{{ generated_at[:19]|replace('T', ' ') }}</strong>
+        </div>
+
+        <button class="refresh-button"
+                onclick="window.location.reload()">
+            새로고침
+        </button>
+
+    </section>
+
+    <section class="shipment-section">
+
+        <div class="section-heading">
+            <h2>배송 이상 탐지 결과</h2>
+            <p>
+                배송 상태와 위험 등급,
+                권장 대응 방법을 확인할 수 있습니다.
+            </p>
+        </div>
+
+        <div class="management-bar">
+        <div>
+            <h3>배송 정보 관리</h3>
+            <p>배송 정보를 직접 등록하고 진행 상태를 관리합니다.</p>
+        </div>
+        <button type="button" id="create-button" class="primary-button">
+            + 신규 배송 등록
+        </button>
+    </div>
+    <div class="toolbar">
+
+            <div class="filters">
+                <button class="filter active"
+                        data-level="ALL">
+                    전체
+                </button>
+
+                <button class="filter"
+                        data-level="NORMAL">
+                    정상
+                </button>
+
+                <button class="filter"
+                        data-level="WARNING">
+                    주의
+                </button>
+
+                <button class="filter"
+                        data-level="CRITICAL">
+                    위험
+                </button>
+            </div>
+
+            <input type="search"
+                   id="search"
+                   placeholder="운송장 번호 또는 배송업체 검색">
+
+        </div>
+
+        <div class="table-wrapper">
+
+            <table>
+
+                <thead>
+                    <tr>
+                        <th>운송장 번호</th>
+                        <th>배송업체</th>
+                        <th>배송 상태</th>
+                        <th>위험 등급</th>
+                        <th>이상 탐지 결과</th>
+                        <th>권장 대응 방법</th>
+                        <th>상세 정보</th>
+                    </tr>
+                </thead>
+
+                <tbody id="shipment-list">
+
+                    {% for shipment in shipments %}
+
+                    <tr class="shipment-row"
+                        data-level="{{ shipment.anomaly.level }}"
+                        data-search="{{ shipment.tracking_number }} {{ shipment.carrier }}">
+
+                        <td class="tracking-number">
+                            {{ shipment.tracking_number }}
+                        </td>
+
+                        <td>{{ shipment.carrier }}</td>
+
+                        <td>{{ shipment.status }}</td>
+
+                        <td>
+                            <span class="badge {{ shipment.anomaly.level|lower }}">
+                                {{ shipment.anomaly.level }}
+                            </span>
+                        </td>
+
+                        <td>
+                            {{ shipment.anomaly.message }}
+                        </td>
+
+                        <td>
+                            {{ shipment.anomaly.recommendation }}
+                        </td>
+
+                        <td>
+                            <button class="detail-button"
+                                    data-target="detail-{{ shipment.id }}">
+                                상세 보기
+                            </button>
+                            <button type="button" class="edit-button"
+                                    data-tracking="{{ shipment.tracking_number }}">
+                                수정
+                            </button>
+                            <button type="button" class="delete-button"
+                                    data-tracking="{{ shipment.tracking_number }}">
+                                삭제
+                            </button>
+                        </td>
+
+                    </tr>
+
+                    <tr id="detail-{{ shipment.id }}"
+                        class="detail-row"
+                        hidden>
+
+                        <td colspan="7">
+
+                            <div class="detail-content">
+
+                                <h3>
+                                    {{ shipment.tracking_number }}
+                                    배송 상세 정보
+                                </h3>
+
+                                <div class="detail-grid">
+
+                                    <div>
+                                        <span>출발 국가</span>
+                                        <strong>
+                                            {{ shipment.origin_country }}
+                                        </strong>
+                                    </div>
+
+                                    <div>
+                                        <span>도착 국가</span>
+                                        <strong>
+                                            {{ shipment.destination_country }}
+                                        </strong>
+                                    </div>
+
+                                    <div>
+                                        <span>발송 시간 (UTC)</span>
+                                        <strong>
+                                            {{ shipment.shipped_at }}
+                                        </strong>
+                                    </div>
+
+                                    <div>
+                                        <span>최근 갱신 시간 (UTC)</span>
+                                        <strong>
+                                            {{ shipment.updated_at }}
+                                        </strong>
+                                    </div>
+
+                                    <div>
+                                        <span>이상 탐지 코드</span>
+                                        <strong>
+                                            {{ shipment.anomaly.code }}
+                                        </strong>
+                                    </div>
+
+                                </div>
+
+                                <h4>배송 진행 이력</h4>
+
+                                <div class="timeline">
+
+                                    {% for event in shipment.history %}
+
+                                    <div class="timeline-item">
+
+                                        <strong>
+                                            {{ event.status }}
+                                        </strong>
+
+                                        <span>
+                                            {{ event.event_time }}
+                                        </span>
+
+                                        <p>
+                                            {{ event.location }}
+                                            —
+                                            {{ event.description }}
+                                        </p>
+
+                                    </div>
+
+                                    {% else %}
+
+                                    <p>등록된 배송 이력이 없습니다.</p>
+
+                                    {% endfor %}
+
+                                </div>
+
+                            </div>
+
+                        </td>
+
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+            <p id="empty-message" hidden>
+                조건에 해당하는 배송 데이터가 없습니다.
+            </p>
+
+        </div>
+
+    </section>
+
+    <section class="api-section">
+
+        <h2>시스템 운영 및 모니터링</h2>
+
+        
+<div class="monitor-grid">
+    <div class="monitor-card">
+        <span>Application Health</span>
+        <strong id="monitor-health">확인 중</strong>
+    </div>
+    <div class="monitor-card">
+        <span>PostgreSQL Database</span>
+        <strong id="monitor-db">확인 중</strong>
+    </div>
+    <div class="monitor-card">
+        <span>Redis Cache</span>
+        <strong id="monitor-redis">확인 중</strong>
+    </div>
+    <div class="monitor-card">
+        <span>Backend Server</span>
+        <strong id="monitor-server">확인 중</strong>
+    </div>
+</div>
+
+<p id="monitor-time" class="monitor-time"></p>
+
+<div class="monitor-heading">
+    <h3>운영 진단 및 API</h3>
+    <button id="monitor-refresh" class="secondary-button">
+        상태 갱신
+    </button>
+</div>
+<div class="api-links">
+
+            <a href="{{ url_for('health') }}"
+               target="_blank"
+               rel="noopener">
+                Health Check
+            </a>
+
+            <a href="{{ url_for('whoami') }}"
+               target="_blank"
+               rel="noopener">
+                Backend Server
+            </a>
+
+            <a href="{{ url_for('api_shipments') }}"
+               target="_blank"
+               rel="noopener">
+                Shipment API
+            </a>
+
+            <a href="{{ url_for('api_summary') }}"
+               target="_blank"
+               rel="noopener">
+                Summary API
+            </a>
+
+            <a href="{{ url_for('metrics') }}"
+               target="_blank"
+               rel="noopener">
+                Prometheus Metrics
+            </a>
+
+        </div>
+
+    </section>
+
+</main>
+
+<footer>
+    <div class="container">
+        Delivery Monitor |
+        Cloud Infrastructure Project |
+        Terraform · Flask · PostgreSQL · Redis
+    </div>
+</footer>
+
+<script>
+
+    let selectedLevel = "ALL";
+
+    const filters = document.querySelectorAll(".filter");
+    const rows = document.querySelectorAll(".shipment-row");
+    const search = document.getElementById("search");
+    const emptyMessage = document.getElementById("empty-message");
+
+    function applyFilters() {
+
+        const keyword = search.value.trim().toLowerCase();
+
+        let visibleCount = 0;
+
+        rows.forEach(row => {
+
+            const levelMatch =
+                selectedLevel === "ALL" ||
+                row.dataset.level === selectedLevel;
+
+            const searchMatch =
+                row.dataset.search.toLowerCase().includes(keyword);
+
+            const visible = levelMatch && searchMatch;
+
+            row.hidden = !visible;
+
+            const detail = row.nextElementSibling;
+
+            if (!visible) {
+                detail.hidden = true;
+            }
+
+            if (visible) {
+                visibleCount++;
+            }
+
+        });
+
+        emptyMessage.hidden = visibleCount !== 0;
+
+    }
+
+    filters.forEach(button => {
+
+        button.addEventListener("click", () => {
+
+            filters.forEach(item =>
+                item.classList.remove("active")
+            );
+
+            button.classList.add("active");
+
+            selectedLevel = button.dataset.level;
+
+            applyFilters();
+
+        });
+
+    });
+
+    search.addEventListener("input", applyFilters);
+
+    document.querySelectorAll(".detail-button")
+        .forEach(button => {
+
+            button.addEventListener("click", () => {
+
+                const detail = document.getElementById(
+                    button.dataset.target
+                );
+
+                detail.hidden = !detail.hidden;
+
+            });
+
+        });
+
+    applyFilters();
+
+</script>
+
+
+<dialog id="shipment-dialog">
+    <form id="shipment-form">
+        <div class="dialog-heading">
+            <h2 id="form-title">신규 배송 등록</h2>
+            <button type="button" id="close-dialog" class="close-button">×</button>
+        </div>
+
+        <p class="form-description">
+            배송 정보를 입력하면 시스템이 이상 여부를 자동으로 분석합니다.
+        </p>
+
+        <div class="form-grid">
+            <label>운송장 번호 *
+                <input name="tracking_number" required maxlength="100"
+                       pattern="[A-Za-z0-9_\-]+" placeholder="예: WEB-TEST-001">
+            </label>
+
+            <label>배송업체 *
+                <input name="carrier" required maxlength="100"
+                       placeholder="예: Test Express">
+            </label>
+
+            <label>출발 국가
+                <input name="origin_country" maxlength="50" placeholder="China">
+            </label>
+
+            <label>도착 국가
+                <input name="destination_country" maxlength="50" placeholder="South Korea">
+            </label>
+
+            <label>배송 상태 *
+                <select name="status" required>
+                    <option value="SHIPPED">발송 완료 (SHIPPED)</option>
+                    <option value="IN_TRANSIT">배송 중 (IN_TRANSIT)</option>
+                    <option value="CUSTOMS_PROCESSING">통관 진행 중</option>
+                    <option value="CUSTOMS_COMPLETED">통관 완료</option>
+                    <option value="CUSTOMS_CANCELLED">통관 취소</option>
+                    <option value="CUSTOMS_HOLD">통관 보류</option>
+                    <option value="DOCUMENT_REQUIRED">추가 서류 필요</option>
+                    <option value="OUT_FOR_DELIVERY">배송 출발</option>
+                    <option value="DELIVERED">배송 완료</option>
+                    <option value="DELIVERY_FAILED">배송 실패</option>
+                    <option value="RETURNED">반송</option>
+                    <option value="LOST">분실</option>
+                </select>
+            </label>
+
+            <label>현재 위치
+                <input name="location" maxlength="200" placeholder="예: Incheon Customs">
+            </label>
+
+            <label>발송 일시 (한국 시간, KST) *
+                <input type="datetime-local" name="shipped_at" required>
+            </label>
+
+            <label>최근 갱신 일시 (한국 시간, KST) *
+                <input type="datetime-local" name="updated_at" required>
+            </label>
+
+            <label class="full-width">배송 상태 설명
+                <textarea name="description" maxlength="2000"
+                          rows="3" placeholder="배송 진행 상황을 입력하세요."></textarea>
+            </label>
+        </div>
+
+        <p id="form-error" role="alert" hidden></p>
+
+        <div class="dialog-actions">
+            <button type="button" id="cancel-dialog" class="secondary-button">취소</button>
+            <button type="submit" id="save-button" class="primary-button">저장</button>
+        </div>
+    </form>
+</dialog>
+
+<div id="notification" role="status" hidden></div>
+
+<script src="{{ url_for('static', filename='dashboard.js') }}"></script>
+
+</body>
+</html>

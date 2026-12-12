@@ -1,0 +1,9 @@
+# CloudStack API configuration
+
+cloudstack_api_url    = "YOUR_CLOUDSTACK_API_URL"
+cloudstack_api_key    = "YOUR_API_KEY"
+cloudstack_secret_key = "YOUR_SECRET_KEY"
+
+# Project name
+
+project_name = "delivery-monitor"

@@ -1,0 +1,67 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: "prometheus"
+    static_configs:
+      - targets:
+          - "127.0.0.1:9090"
+
+  - job_name: "delivery-monitor-app"
+    metrics_path: /metrics
+    scrape_interval: 5s
+    scrape_timeout: 4s
+    static_configs:
+      - targets:
+          - "10.0.11.27:8000"
+        labels:
+          server: "app1"
+          role: "application"
+
+      - targets:
+          - "10.0.11.26:8000"
+        labels:
+          server: "app2"
+          role: "application"
+
+  - job_name: "delivery-monitor-node"
+    metrics_path: /metrics
+    scrape_interval: 5s
+    scrape_timeout: 4s
+    static_configs:
+      - targets:
+          - "10.0.11.6:9100"
+        labels:
+          server: "monitor"
+          role: "monitoring"
+
+      - targets:
+          - "10.0.11.18:9100"
+        labels:
+          server: "lb"
+          role: "load-balancer"
+
+      - targets:
+          - "10.0.11.27:9100"
+        labels:
+          server: "app1"
+          role: "application"
+
+      - targets:
+          - "10.0.11.26:9100"
+        labels:
+          server: "app2"
+          role: "application"
+
+      - targets:
+          - "10.0.11.28:9100"
+        labels:
+          server: "db"
+          role: "database"
+
+      - targets:
+          - "10.0.11.29:9100"
+        labels:
+          server: "cache"
+          role: "cache"

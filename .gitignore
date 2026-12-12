@@ -1,0 +1,67 @@
+# Terraform provider cache
+**/.terraform/*
+
+# Terraform state files
+*.tfstate
+*.tfstate.*
+
+# Sensitive variable files
+*.tfvars
+*.tfvars.json
+
+# Terraform plan files
+*.tfplan
+
+# Crash logs
+crash.log
+crash.*.log
+
+# Environment variables
+.env
+.env.*
+
+# SSH private keys
+*.pem
+*.ppk
+
+# Python cache
+__pycache__/
+*.pyc
+.venv/
+# Allow environment variable template
+!.env.example
+
+# Exclude database backups
+*.dump
+*.dump.sha256
+
+# Exclude local backup files
+*.bak
+*.backup
+*.before-*
+
+# Additional SSH private key exclusions
+*.key
+id_rsa
+id_ed25519
+id_ecdsa
+delivery-monitor-deploy
+
+# Deployment credential files
+db_password
+redis_password
+
+# Sensitive temporary policy files
+policy.json
+delivery-policy-*/
+.delivery-deploy-*/
+delivery-deploy-*/
+
+# Local archives
+*.zip
+*.tar
+*.tar.gz
+*.7z
+
+# Allow Terraform variable template
+!terraform.tfvars.example
